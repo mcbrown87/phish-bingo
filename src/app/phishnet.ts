@@ -4,7 +4,7 @@ type Song = {
   artist: string | null;
 };
 
-export async function searchSongs(query: string, apiKey: string) {
+export async function listSongs(apiKey: string) {
   const response = await fetch('https://api.phish.net/v5/songs.json?order_by=song', {
     headers: {
       'X-API-KEY': apiKey,
@@ -27,6 +27,11 @@ export async function searchSongs(query: string, apiKey: string) {
     throw new Error('Phish.net returned an API error');
   }
 
+  return result.data;
+}
+
+export async function searchSongs(query: string, apiKey: string) {
+  const songs = await listSongs(apiKey);
   const needle = query.toLowerCase();
-  return result.data.filter(({ song }) => song.toLowerCase().includes(needle));
+  return songs.filter(({ song }) => song.toLowerCase().includes(needle));
 }

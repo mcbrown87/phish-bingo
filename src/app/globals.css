@@ -104,3 +104,41 @@ button {
   color: #265745;
   text-decoration: underline;
 }
+
+.bingo-cards {
+  margin-block: 2rem;
+}
+
+.bingo-card {
+  margin-top: 1rem;
+}
+
+.bingo-card summary {
+  padding-block: 0.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bingo-card table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+}
+
+.bingo-card th,
+.bingo-card td {
+  padding: 0.5rem 0.2rem;
+  border: 1px solid #d4dad5;
+  overflow-wrap: anywhere;
+}
+
+.bingo-card th {
+  color: white;
+  background: #265745;
+}
+
+.bingo-card td {
+  height: 3rem;
+  font-size: clamp(0.75rem, 2vw, 0.95rem);
+}

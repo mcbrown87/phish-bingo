@@ -16,5 +16,32 @@ model User {
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
 
+  bingoCards BingoCard[]
+
   @@map("users")
+}
+
+model BingoCard {
+  id        String   @id @default(cuid())
+  userId    String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  squares BingoSquare[]
+
+  @@index([userId, createdAt])
+  @@map("bingo_cards")
+}
+
+model BingoSquare {
+  cardId    String
+  position  Int
+  songId    String
+  songTitle String
+
+  card BingoCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@id([cardId, position])
+  @@unique([cardId, songId])
+  @@map("bingo_squares")
 }
