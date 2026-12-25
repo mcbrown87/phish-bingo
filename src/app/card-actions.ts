@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { authOptions } from '../server/auth';
 import { prisma } from '../server/prisma';
 import { songPositions } from './card-positions';
-import { listHistoricalSetlists, listShows, listSongs } from './phishnet';
+import { getPhishShow, listHistoricalSetlists, listSongs, type Show } from './phishnet';
+import { isUpcomingShow, showCalendarToday } from './show-dates';
 import { drawCardSongs, drawShowCardSongs, recentShowCount, recentSongWeights } from './card-song-selection';
 
 type CardSong = { songId: string; songTitle: string };
@@ -36,11 +37,31 @@ async function loadCatalog() {
   return { catalog } as const;
 }
 
-async function saveCard(email: string, squares: Square[]) {
+async function requireUpcomingShow(showId: unknown) {
+  const parsed = songIdSchema.safeParse(showId);
+  if (!parsed.success) return { error: 'Choose an upcoming Phish show.' } as const;
+
+  const apiKey = process.env.PHISH_NET_API_KEY?.trim();
+  if (!apiKey) return { error: 'Connect Phish.net to create a bingo card.' } as const;
+
+  try {
+    const show = await getPhishShow(parsed.data, apiKey);
+    if (show && isUpcomingShow(show.showdate)) return { show, apiKey } as const;
+    return { error: 'Card creation closes on the show date. Choose an upcoming show.' } as const;
+  } catch {
+    return { error: 'Couldn’t verify the upcoming show. Try again shortly.' } as const;
+  }
+}
+
+async function saveCard(email: string, show: Show, squares: Square[]) {
+  if (!isUpcomingShow(show.showdate)) return 'Card creation closes on the show date.';
   try {
     await prisma.bingoCard.create({
       data: {
         user: { connect: { email } },
+        showId: String(show.showid),
+        showDate: new Date(show.showdate),
+        showVenue: show.venue || null,
         squares: { create: squares },
       },
     });
@@ -58,36 +79,26 @@ export async function createCard(_previous: string | null, formData: FormData): 
   const email = session?.user?.email;
   if (!email) return 'Sign in to create a bingo card.';
 
+  const target = await requireUpcomingShow(formData.get('show'));
+  if (!target.show) return target.error;
+  const { show, apiKey } = target;
+
   const { catalog, error } = await loadCatalog();
   if (!catalog) return error;
-
   if (catalog.size < songPositions.length) {
     return 'The catalog needs at least 24 unique songs to generate a card.';
   }
+  if (formData.get('mode') !== 'weighted') return saveCard(email, show, drawCardSongs(catalog));
 
-  const showId = formData.get('show');
-  if (!showId) return saveCard(email, drawCardSongs(catalog));
-
-  const year = Number(formData.get('year'));
-  if (!songIdSchema.safeParse(showId).success || !Number.isInteger(year) ||
-      year < 1983 || year > new Date().getFullYear()) {
-    return 'Choose a valid Phish show.';
-  }
-
-  const apiKey = process.env.PHISH_NET_API_KEY?.trim();
-  if (!apiKey) return 'Connect Phish.net to create a show-weighted card.';
-
+  const today = showCalendarToday();
+  const year = Number(today.slice(0, 4));
   let weights: Map<string, number>;
   try {
-    const shows = await listShows(year, apiKey);
-    const target = shows.find((show) => String(show.showid) === showId);
-    if (!target) return 'Choose a valid Phish show.';
-
     const setlists = await listHistoricalSetlists(year, apiKey);
-    if (setlists.filter((show) => show.date < target.showdate).length < recentShowCount && year > 1983) {
+    if (setlists.filter((entry) => entry.date < today).length < recentShowCount) {
       setlists.push(...await listHistoricalSetlists(year - 1, apiKey));
     }
-    weights = recentSongWeights(setlists, target.showdate);
+    weights = recentSongWeights(setlists, today);
   } catch {
     return 'Couldn’t load recent setlists. Try again shortly.';
   }
@@ -95,7 +106,7 @@ export async function createCard(_previous: string | null, formData: FormData): 
     return 'No earlier setlist songs are available for this show. Choose another show or create a random card.';
   }
 
-  return saveCard(email, drawShowCardSongs(catalog, weights));
+  return saveCard(email, show, drawShowCardSongs(catalog, weights));
 }
 
 export async function searchCardSongs(_previous: SearchState, formData: FormData): Promise<SearchState> {
@@ -116,10 +127,13 @@ export async function searchCardSongs(_previous: SearchState, formData: FormData
   return { songs, message: songs.length ? null : 'No matching songs.' };
 }
 
-export async function createCustomCard(draft: unknown): Promise<string | null> {
+export async function createCustomCard(showId: string, draft: unknown): Promise<string | null> {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) return 'Sign in to create a bingo card.';
+
+  const target = await requireUpcomingShow(showId);
+  if (!target.show) return target.error;
 
   const parsed = draftSchema.safeParse(draft);
   if (!parsed.success) return 'Fill all 24 squares before saving.';
@@ -140,7 +154,7 @@ export async function createCustomCard(draft: unknown): Promise<string | null> {
     squares.push({ position, songId, songTitle });
   }
 
-  return saveCard(email, squares);
+  return saveCard(email, target.show, squares);
 }
 
 export async function deleteCard(cardId: string): Promise<string | null> {

@@ -24,12 +24,16 @@ model User {
 model BingoCard {
   id        String   @id @default(cuid())
   userId    String
+  showId    String?
+  showDate  DateTime? @db.Date
+  showVenue String?
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   squares BingoSquare[]
 
   @@index([userId, createdAt])
+  @@index([userId, showId])
   @@map("bingo_cards")
 }
 

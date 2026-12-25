@@ -1,0 +1,150 @@
+.header {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.topRow,
+.desktopAccount,
+.navItems {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.topRow {
+  justify-content: space-between;
+}
+
+.topRow h1 {
+  margin: 0;
+}
+
+.desktopAccount {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.navItems {
+  gap: 0.35rem;
+}
+
+.navItem {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  box-sizing: border-box;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  color: #265745;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.navItem[aria-current='page'],
+.navItem[aria-expanded='true'] {
+  border-color: #87aa96;
+  background: #dcece3;
+  color: #173e2e;
+}
+
+.mobileAccount {
+  display: none;
+}
+
+.drawer {
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: #f6f8f5;
+  color: #202725;
+}
+
+.drawer::backdrop {
+  background: rgba(20, 39, 32, 0.55);
+}
+
+.drawerPanel {
+  padding: 0.65rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+.drawerPanel h2,
+.drawerPanel p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.drawerHandle {
+  width: 2.5rem;
+  height: 0.25rem;
+  margin: 0 auto 0.75rem;
+  border-radius: 1rem;
+  background: #78867e;
+}
+
+.closeButton {
+  display: grid;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  background: #e6ede7;
+  color: #265745;
+}
+
+.drawerActions {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #d4dad5;
+}
+
+:global(body):has(.drawer[open]) {
+  overflow: hidden;
+}
+
+@media (max-width: 40rem) {
+  .desktopAccount {
+    display: none;
+  }
+
+  .nav {
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 0;
+    padding: 0.4rem 0.75rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid #d4dad5;
+    background: rgb(246 248 245 / 96%);
+    box-shadow: 0 -0.3rem 1.25rem rgb(22 51 39 / 10%);
+    backdrop-filter: blur(12px);
+  }
+
+  .navItems {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 32rem;
+    margin-inline: auto;
+  }
+
+  .navItem {
+    display: flex;
+    min-height: 3.4rem;
+    flex-direction: column;
+    gap: 0.18rem;
+    padding: 0.3rem;
+    font-size: 0.75rem;
+  }
+
+  .mobileAccount:not([aria-expanded='true']) {
+    background: transparent;
+  }
+}

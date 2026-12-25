@@ -24,9 +24,9 @@ Open <http://localhost:3000>. PostgreSQL runs in Docker on `127.0.0.1:5433` and 
 | `npm run prisma:migrate -- --name <name>` | Create and apply a migration after editing the schema |
 | `npm run prisma:studio` | Browse and edit local data |
 
-## Song search
+## Creating and scoring cards
 
-Request a [Phish.net API key](https://phish.net/api/keys/) and set `PHISH_NET_API_KEY` in `.env.local`. Restart Next.js after adding the key. The home page matches partial titles against the Phish.net v5 song catalog, which Next.js caches server-side for one hour.
+Request a [Phish.net API key](https://phish.net/api/keys/) and set `PHISH_NET_API_KEY` in `.env.local`. Restart Next.js after adding the key. In **Create Cards**, select an upcoming Phish show and generate a card or build one using song search. Card creation closes at the start of the show date in Eastern time. In **Results**, select a past show to score its cards once Phish.net publishes the setlist. Cards created before show selection was added are available under **Cards without a show**.
 
 ## Accounts
 

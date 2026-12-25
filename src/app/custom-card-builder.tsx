@@ -7,13 +7,14 @@ import { songPositions } from './card-positions';
 
 type Song = { songId: string; songTitle: string };
 
-export function CustomCardBuilder() {
+export function CustomCardBuilder({ showId }: { showId: string }) {
   const [draft, setDraft] = useState<Partial<Record<number, Song>>>({});
   const [selected, setSelected] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [search, submitSearch, searching] = useActionState(searchCardSongs, { songs: [], message: null });
   const [saveStatus, submitCard, saving] = useActionState(async () => {
     const error = await createCustomCard(
+      showId,
       songPositions.flatMap((position) => {
         const song = draft[position];
         return song ? [{ position, songId: song.songId }] : [];

@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../server/auth';
-import { SignOutButton } from './sign-out-button';
-import { getSetlistSongIds, listShows, searchSongs } from './phishnet';
+import { AppHeader } from './app-header';
+import { getSetlistSongIds, listShows } from './phishnet';
 import { prisma } from '../server/prisma';
 import { CardGrid } from './card-grid';
 import { CustomCardBuilder } from './custom-card-builder';
@@ -10,106 +10,153 @@ import { DeleteCardForm } from './delete-card-form';
 import { CreateCardForm } from './create-card-form';
 import { countBingoLines } from './card-positions';
 import { ShowPicker } from './show-picker';
+import { formatShowDate, isUpcomingShow, showCalendarToday } from './show-dates';
+
+type Card = Awaited<ReturnType<typeof loadCards>>[number];
+
+function loadCards(email: string) {
+  return prisma.bingoCard.findMany({
+    where: { user: { email } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    include: { squares: true },
+  });
+}
+
+function SavedCards({ cards, playedSongs }: { cards: Card[]; playedSongs?: ReadonlySet<string> }) {
+  return cards.map((card, index) => {
+    const squares = new Map(card.squares.map((square) => [square.position, square.songTitle]));
+    const matchedPositions = playedSongs && new Set(
+      card.squares.filter((square) => playedSongs.has(square.songId)).map((square) => square.position),
+    );
+    const lines = matchedPositions ? countBingoLines(matchedPositions) : 0;
+    const title = `Card ${cards.length - index}`;
+
+    return (
+      <details className="bingo-card saved-card" key={card.id} open={index === 0}>
+        <summary>
+          {title}
+          {matchedPositions && (
+            <span className="card-result">
+              {matchedPositions.size}/{card.squares.length} played · {lines ? `Bingo! (${lines})` : 'No bingo'}
+            </span>
+          )}
+        </summary>
+        <CardGrid label={title} matchedPositions={matchedPositions} renderSquare={(position) => squares.get(position)} />
+        <DeleteCardForm cardId={card.id} title={title} />
+      </details>
+    );
+  });
+}
 
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; year?: string | string[]; show?: string | string[] }>;
+  searchParams: Promise<{ view?: string; show?: string; createShow?: string }>;
 }) {
-  const [{ q, year: yearParam, show }, session] = await Promise.all([searchParams, getServerSession(authOptions)]);
-  const query = typeof q === 'string' ? q.trim().slice(0, 100) : '';
+  const [params, session] = await Promise.all([searchParams, getServerSession(authOptions)]);
+  const view = params.view === 'results' ? 'results' : 'create';
   const apiKey = process.env.PHISH_NET_API_KEY?.trim();
   const email = session?.user?.email;
-  const [songs, cards] = await Promise.all([
-    query && apiKey ? searchSongs(query, apiKey).catch(() => null) : null,
-    email ? prisma.bingoCard.findMany({
-      where: { user: { email } },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      include: { squares: true },
-    }) : [],
+  const today = showCalendarToday();
+  const year = Number(today.slice(0, 4));
+  const [cards, schedules] = await Promise.all([
+    email ? loadCards(email) : [],
+    email && apiKey && view === 'create'
+      ? Promise.allSettled([listShows(year, apiKey), listShows(year + 1, apiKey)])
+      : [],
   ]);
+  const upcomingCardIds = new Set(cards
+    .filter((card) => card.showDate && card.showDate.toISOString().slice(0, 10) >= today)
+    .map((card) => card.showId));
+  const upcoming = schedules.flatMap((result) => result.status === 'fulfilled' ? result.value : [])
+    .filter((show) => isUpcomingShow(show.showdate, today)
+      || (show.showdate === today && upcomingCardIds.has(String(show.showid))))
+    .map((show) => ({ id: String(show.showid), date: show.showdate, venue: show.venue }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 
-  const currentYear = new Date().getFullYear();
-  const requestedYear = typeof yearParam === 'string' && /^\d{4}$/.test(yearParam) ? Number(yearParam) : currentYear;
-  const year = requestedYear >= 1983 && requestedYear <= currentYear ? requestedYear : currentYear;
-  const shows = apiKey && email ? await listShows(year, apiKey).catch(() => null) : null;
-  const selectedShow = typeof show === 'string' ? shows?.find((entry) => String(entry.showid) === show) : undefined;
-  const playedSongs = selectedShow && apiKey
-    ? await getSetlistSongIds(String(selectedShow.showid), apiKey).catch(() => null)
+  const completed = new Map<string, { id: string; date: string; venue: string | null }>();
+  for (const card of cards) {
+    if (!card.showId || !card.showDate) continue;
+    const date = card.showDate.toISOString().slice(0, 10);
+    if (date < today) completed.set(card.showId, { id: card.showId, date, venue: card.showVenue });
+  }
+  const pastShows = [...completed.values()].sort((a, b) => b.date.localeCompare(a.date));
+  const requestedCreateShow = view === 'create' ? params.show : params.createShow;
+  const selectedUpcoming = upcoming.find((show) => show.id === requestedCreateShow)
+    ?? upcoming.find((show) => upcomingCardIds.has(show.id));
+  // Results does not load the upcoming schedule. Create validates the ID when reopened.
+  const createShow = view === 'create' ? selectedUpcoming?.id
+    : typeof requestedCreateShow === 'string' && /^[1-9]\d*$/.test(requestedCreateShow) ? requestedCreateShow : undefined;
+  const options = view === 'create' ? upcoming : pastShows;
+  const selected = view === 'create' ? selectedUpcoming
+    : pastShows.find((show) => show.id === params.show) ?? pastShows[0];
+  const selectedCards = selected ? cards.filter((card) => card.showId === selected.id) : [];
+  const legacyCards = view === 'results' ? cards.filter((card) => !card.showId) : [];
+  const playedSongs = view === 'results' && selected && apiKey
+    ? await getSetlistSongIds(selected.id, apiKey).catch(() => null)
     : null;
 
   return (
-    <main>
-      <header className="home-header">
-        <h1>Phish Bingo</h1>
-        {session?.user ? (
-          <div className="account-controls">
-            <span>{session.user.name ?? session.user.email}</span>
-            <SignOutButton />
-          </div>
-        ) : <Link href="/login">Sign in</Link>}
-      </header>
-      <form action="/" method="get">
-        {email && <input type="hidden" name="year" value={year} />}
-        {selectedShow && <input type="hidden" name="show" value={String(selectedShow.showid)} />}
-        <label htmlFor="song-search">Search songs</label>
-        <div className="search-controls">
-          <input id="song-search" name="q" type="search" defaultValue={query} maxLength={100} required />
-          <button type="submit">Search</button>
-        </div>
-      </form>
-      {!apiKey && <p>Set PHISH_NET_API_KEY in .env.local to enable song search.</p>}
-      {query && apiKey && songs === null && <p>Phish.net search is unavailable right now.</p>}
-      {songs?.length === 0 && <p>No songs found for “{query}”.</p>}
-      {songs && songs.length > 0 && (
+    <main className="app-shell">
+      <AppHeader view={view} createShow={createShow} userLabel={email ? session?.user?.name || email : undefined} />
+      {email ? (
         <>
-          <p>Showing {Math.min(songs.length, 50)} of {songs.length} matches.</p>
-          <ul className="song-results">
-            {songs.slice(0, 50).map((song) => (
-              <li key={song.songid}>
-                <strong>{song.song}</strong>
-                {song.artist && <span>{song.artist}</span>}
-              </li>
-            ))}
-          </ul>
+          <section className="view-panel" aria-labelledby="view-heading">
+            <h2 id="view-heading">{view === 'create' ? 'Create cards' : 'Show results'}</h2>
+            {options.length > 0 && <ShowPicker view={view} shows={options} showId={selected?.id} createShow={createShow} />}
+            {view === 'create' ? (
+              <>
+                {!apiKey && <p>Connect Phish.net to find upcoming shows.</p>}
+                {schedules.some((result) => result.status === 'rejected') && <p>Some upcoming shows couldn’t be loaded. Try again shortly.</p>}
+                {schedules.length > 0 && schedules.every((result) => result.status === 'fulfilled') && !upcoming.length && (
+                  <p>No upcoming Phish shows are listed.</p>
+                )}
+                {options.length > 0 && !selected && <p>Choose a show to start a card. Card creation closes on the show date.</p>}
+                {selected && (
+                  <div className="show-content" key={selected.id}>
+                    {isUpcomingShow(selected.date, today) ? (
+                      <>
+                        <CreateCardForm showId={selected.id} />
+                        <CustomCardBuilder showId={selected.id} />
+                      </>
+                    ) : <p>Card creation has closed for this show.</p>}
+                    {selectedCards.length > 0 && (
+                      <section aria-label="Your cards for this show">
+                        <h3>Your cards for this show</h3>
+                        <SavedCards cards={selectedCards} />
+                      </section>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                {!selected && <p>Your results will appear here after the show and once the setlist is published.</p>}
+                {upcomingCardIds.size > 0 && (
+                  <p><Link href={{ pathname: '/', query: { show: createShow } }}>View cards for upcoming shows</Link></p>
+                )}
+                {selected && (
+                  <div className="show-content" key={selected.id}>
+                    <h3>{selected.venue ?? formatShowDate(selected.date)}</h3>
+                    {selected.venue && <p className="show-date">{formatShowDate(selected.date)}</p>}
+                    {!apiKey && <p>Connect Phish.net to score these cards.</p>}
+                    {apiKey && playedSongs === null && <p>The setlist couldn’t be loaded. Try again shortly.</p>}
+                    {playedSongs?.size === 0 && <p>The setlist hasn’t been published yet.</p>}
+                    <SavedCards cards={selectedCards} playedSongs={playedSongs?.size ? playedSongs : undefined} />
+                  </div>
+                )}
+                {legacyCards.length > 0 && (
+                  <details className="legacy-cards">
+                    <summary>Cards without a show ({legacyCards.length})</summary>
+                    <SavedCards cards={legacyCards} />
+                  </details>
+                )}
+              </>
+            )}
+          </section>
         </>
-      )}
-      {email && (
-        <section className="bingo-cards" aria-labelledby="bingo-heading">
-          <h2 id="bingo-heading">Your bingo cards</h2>
-          {apiKey && (
-            <ShowPicker query={query} year={year} currentYear={currentYear} shows={shows}
-              showId={selectedShow ? String(selectedShow.showid) : ''} />
-          )}
-          <CreateCardForm key={selectedShow?.showid ?? year} year={year}
-            showId={selectedShow ? String(selectedShow.showid) : undefined} />
-          <CustomCardBuilder key={email} />
-          {cards.length === 0 && <p>You haven’t created any cards yet.</p>}
-          {selectedShow && playedSongs === null && <p>Couldn’t load the setlist. Try checking the cards again.</p>}
-          {playedSongs?.size === 0 && <p>No setlist songs are available for this show yet.</p>}
-          {cards.map((card, index) => {
-            const squares = new Map(card.squares.map((square) => [square.position, square.songTitle]));
-            const matchedPositions = playedSongs?.size
-              ? new Set(card.squares.filter((square) => playedSongs.has(square.songId)).map((square) => square.position))
-              : undefined;
-            const bingoLines = matchedPositions ? countBingoLines(matchedPositions) : 0;
-            const title = `Card ${cards.length - index}`;
-            return (
-              <details className="bingo-card" key={card.id} open={index === 0}>
-                <summary>
-                  {title}
-                  {matchedPositions && (
-                    <> · {matchedPositions.size}/{card.squares.length} songs played · {bingoLines > 0 ? `Bingo! (${bingoLines})` : 'No bingo'}</>
-                  )}
-                </summary>
-                <CardGrid label={title} matchedPositions={matchedPositions} renderSquare={(position) => squares.get(position)} />
-                <DeleteCardForm cardId={card.id} title={title} />
-              </details>
-            );
-          })}
-        </section>
-      )}
-      <p className="attribution">Song data courtesy of <a href="https://phish.net/">Phish.net</a>.</p>
+      ) : <p>Sign in to create cards and see your show results.</p>}
+      <p className="attribution">Song and show data courtesy of <a href="https://phish.net/">Phish.net</a>.</p>
     </main>
   );
 }

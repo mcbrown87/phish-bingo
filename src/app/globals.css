@@ -58,21 +58,11 @@ button {
   font-size: 0.875rem;
 }
 
-.home-header,
 .account-controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.75rem;
-}
-
-.home-header {
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
-.home-header h1 {
-  margin: 0;
 }
 
 .login-form {
@@ -103,10 +93,6 @@ button {
   border-color: transparent;
   color: #265745;
   text-decoration: underline;
-}
-
-.bingo-cards {
-  margin-block: 2rem;
 }
 
 .bingo-card {
@@ -182,10 +168,11 @@ button:disabled {
 .show-picker {
   display: grid;
   gap: 0.75rem;
-  margin-top: 1rem;
 }
 
 .show-picker select {
+  flex: 1 1 16rem;
+  min-width: 0;
   max-width: 100%;
   border: 1px solid #78867e;
   border-radius: 0.4rem;
@@ -198,6 +185,63 @@ button:disabled {
   font-weight: 600;
 }
 
-.show-picker + form {
-  margin-top: 0.75rem;
+.app-shell {
+  max-width: 42rem;
+  margin-block: 2rem;
+}
+
+.view-panel {
+  margin-top: 1rem;
+  padding: clamp(0.75rem, 4vw, 1.5rem);
+  background: white;
+  border: 1px solid #d4dad5;
+  border-radius: 0.8rem;
+}
+
+.view-panel h2,
+.show-content h3 {
+  margin-top: 0;
+}
+
+.show-content,
+.show-content > section,
+.legacy-cards {
+  margin-top: 1.25rem;
+}
+
+.show-date {
+  margin-top: -0.65rem;
+  color: #485a50;
+}
+
+.saved-card {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #d4dad5;
+  border-radius: 0.55rem;
+}
+
+.card-result {
+  display: inline-block;
+  margin-inline-start: 0.75rem;
+  color: #265745;
+}
+
+.secondary-button {
+  background: white;
+  color: #265745;
+}
+
+@media (max-width: 40rem) {
+  .app-shell {
+    margin-top: 1rem;
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .show-picker .search-controls {
+    display: grid;
+  }
+
+  .show-picker select {
+    width: 100%;
+  }
 }

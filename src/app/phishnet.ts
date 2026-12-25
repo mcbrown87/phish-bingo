@@ -4,7 +4,7 @@ type Song = {
   artist: string | null;
 };
 
-async function fetchPhishNet<Row>(path: string, apiKey: string) {
+async function fetchPhishNet<Row>(path: string, apiKey: string, revalidate: number | false = 3600) {
   const response = await fetch(`https://api.phish.net/v5/${path}`, {
     headers: {
       'X-API-KEY': apiKey,
@@ -12,7 +12,7 @@ async function fetchPhishNet<Row>(path: string, apiKey: string) {
     },
     redirect: 'error',
     signal: AbortSignal.timeout(8000),
-    next: { revalidate: 3600 },
+    next: { revalidate },
   });
 
   if (!response.ok) {
@@ -34,7 +34,7 @@ export function listSongs(apiKey: string) {
   return fetchPhishNet<Song>('songs.json?order_by=song', apiKey);
 }
 
-type Show = {
+export type Show = {
   showid: string | number;
   showdate: string;
   artist_name: string;
@@ -48,6 +48,11 @@ export async function listShows(year: number, apiKey: string) {
   return shows
     .filter((show) => show.artist_name === 'Phish')
     .sort((a, b) => b.showdate.localeCompare(a.showdate));
+}
+
+export async function getPhishShow(showId: string, apiKey: string) {
+  const shows = await fetchPhishNet<Show>(`shows/showid/${encodeURIComponent(showId)}.json`, apiKey, 0);
+  return shows.find((show) => show.artist_name === 'Phish' && String(show.showid) === showId);
 }
 
 type Performance = { songid: string | number; set: string };
@@ -80,10 +85,4 @@ export async function listHistoricalSetlists(year: number, apiKey: string) {
     shows.set(showId, show);
   }
   return [...shows.values()].sort((a, b) => b.date.localeCompare(a.date));
-}
-
-export async function searchSongs(query: string, apiKey: string) {
-  const songs = await listSongs(apiKey);
-  const needle = query.toLowerCase();
-  return songs.filter(({ song }) => song.toLowerCase().includes(needle));
 }
