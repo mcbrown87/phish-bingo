@@ -197,3 +197,7 @@ button:disabled {
   background: #dcece3;
   font-weight: 600;
 }
+
+.show-picker + form {
+  margin-top: 0.75rem;
+}

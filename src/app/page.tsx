@@ -32,7 +32,7 @@ export default async function HomePage({
   const currentYear = new Date().getFullYear();
   const requestedYear = typeof yearParam === 'string' && /^\d{4}$/.test(yearParam) ? Number(yearParam) : currentYear;
   const year = requestedYear >= 1983 && requestedYear <= currentYear ? requestedYear : currentYear;
-  const shows = apiKey && cards.length > 0 ? await listShows(year, apiKey).catch(() => null) : null;
+  const shows = apiKey && email ? await listShows(year, apiKey).catch(() => null) : null;
   const selectedShow = typeof show === 'string' ? shows?.find((entry) => String(entry.showid) === show) : undefined;
   const playedSongs = selectedShow && apiKey
     ? await getSetlistSongIds(String(selectedShow.showid), apiKey).catch(() => null)
@@ -50,7 +50,7 @@ export default async function HomePage({
         ) : <Link href="/login">Sign in</Link>}
       </header>
       <form action="/" method="get">
-        {cards.length > 0 && <input type="hidden" name="year" value={year} />}
+        {email && <input type="hidden" name="year" value={year} />}
         {selectedShow && <input type="hidden" name="show" value={String(selectedShow.showid)} />}
         <label htmlFor="song-search">Search songs</label>
         <div className="search-controls">
@@ -77,13 +77,14 @@ export default async function HomePage({
       {email && (
         <section className="bingo-cards" aria-labelledby="bingo-heading">
           <h2 id="bingo-heading">Your bingo cards</h2>
-          <CreateCardForm />
-          <CustomCardBuilder key={email} />
-          {cards.length === 0 && <p>You haven’t created any cards yet.</p>}
-          {apiKey && cards.length > 0 && (
+          {apiKey && (
             <ShowPicker query={query} year={year} currentYear={currentYear} shows={shows}
               showId={selectedShow ? String(selectedShow.showid) : ''} />
           )}
+          <CreateCardForm key={selectedShow?.showid ?? year} year={year}
+            showId={selectedShow ? String(selectedShow.showid) : undefined} />
+          <CustomCardBuilder key={email} />
+          {cards.length === 0 && <p>You haven’t created any cards yet.</p>}
           {selectedShow && playedSongs === null && <p>Couldn’t load the setlist. Try checking the cards again.</p>}
           {playedSongs?.size === 0 && <p>No setlist songs are available for this show yet.</p>}
           {cards.map((card, index) => {

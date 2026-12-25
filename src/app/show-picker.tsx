@@ -38,7 +38,7 @@ export function ShowPicker({
                 </option>
               ))}
             </select>
-            <button type="submit">Check cards</button>
+            <button type="submit">Select show</button>
           </div>
         </form>
       )}

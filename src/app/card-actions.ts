@@ -1,13 +1,13 @@
 'use server';
 
-import { randomInt } from 'node:crypto';
 import { getServerSession } from 'next-auth';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { authOptions } from '../server/auth';
 import { prisma } from '../server/prisma';
 import { songPositions } from './card-positions';
-import { listSongs } from './phishnet';
+import { listHistoricalSetlists, listShows, listSongs } from './phishnet';
+import { drawCardSongs, drawShowCardSongs, recentShowCount, recentSongWeights } from './card-song-selection';
 
 type CardSong = { songId: string; songTitle: string };
 type Square = CardSong & { position: number };
@@ -53,7 +53,7 @@ async function saveCard(email: string, squares: Square[]) {
   return null;
 }
 
-export async function createCard(): Promise<string | null> {
+export async function createCard(_previous: string | null, formData: FormData): Promise<string | null> {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
   if (!email) return 'Sign in to create a bingo card.';
@@ -61,18 +61,41 @@ export async function createCard(): Promise<string | null> {
   const { catalog, error } = await loadCatalog();
   if (!catalog) return error;
 
-  const candidates = [...catalog];
-  if (candidates.length < songPositions.length) {
+  if (catalog.size < songPositions.length) {
     return 'The catalog needs at least 24 unique songs to generate a card.';
   }
 
-  const squares = songPositions.map((position, index) => {
-    const selected = randomInt(index, candidates.length);
-    [candidates[index], candidates[selected]] = [candidates[selected], candidates[index]];
-    const [songId, songTitle] = candidates[index];
-    return { position, songId, songTitle };
-  });
-  return saveCard(email, squares);
+  const showId = formData.get('show');
+  if (!showId) return saveCard(email, drawCardSongs(catalog));
+
+  const year = Number(formData.get('year'));
+  if (!songIdSchema.safeParse(showId).success || !Number.isInteger(year) ||
+      year < 1983 || year > new Date().getFullYear()) {
+    return 'Choose a valid Phish show.';
+  }
+
+  const apiKey = process.env.PHISH_NET_API_KEY?.trim();
+  if (!apiKey) return 'Connect Phish.net to create a show-weighted card.';
+
+  let weights: Map<string, number>;
+  try {
+    const shows = await listShows(year, apiKey);
+    const target = shows.find((show) => String(show.showid) === showId);
+    if (!target) return 'Choose a valid Phish show.';
+
+    const setlists = await listHistoricalSetlists(year, apiKey);
+    if (setlists.filter((show) => show.date < target.showdate).length < recentShowCount && year > 1983) {
+      setlists.push(...await listHistoricalSetlists(year - 1, apiKey));
+    }
+    weights = recentSongWeights(setlists, target.showdate);
+  } catch {
+    return 'Couldn’t load recent setlists. Try again shortly.';
+  }
+  if (![...weights.keys()].some((songId) => catalog.has(songId))) {
+    return 'No earlier setlist songs are available for this show. Choose another show or create a random card.';
+  }
+
+  return saveCard(email, drawShowCardSongs(catalog, weights));
 }
 
 export async function searchCardSongs(_previous: SearchState, formData: FormData): Promise<SearchState> {
