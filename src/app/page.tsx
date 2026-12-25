@@ -4,7 +4,9 @@ import { authOptions } from '../server/auth';
 import { SignOutButton } from './sign-out-button';
 import { searchSongs } from './phishnet';
 import { prisma } from '../server/prisma';
-import { cardPositions, freePosition } from './card-positions';
+import { CardGrid } from './card-grid';
+import { CustomCardBuilder } from './custom-card-builder';
+import { DeleteCardForm } from './delete-card-form';
 import { CreateCardForm } from './create-card-form';
 
 export default async function HomePage({
@@ -63,6 +65,7 @@ export default async function HomePage({
         <section className="bingo-cards" aria-labelledby="bingo-heading">
           <h2 id="bingo-heading">Your bingo cards</h2>
           <CreateCardForm />
+          <CustomCardBuilder key={email} />
           {cards.length === 0 && <p>You haven’t created any cards yet.</p>}
           {cards.map((card, index) => {
             const squares = new Map(card.squares.map((square) => [square.position, square.songTitle]));
@@ -70,22 +73,8 @@ export default async function HomePage({
             return (
               <details className="bingo-card" key={card.id} open={index === 0}>
                 <summary>{title}</summary>
-                <table aria-label={title}>
-                  <thead>
-                    <tr>{Array.from('PHISH', (letter, column) => <th key={column} scope="col">{letter}</th>)}</tr>
-                  </thead>
-                  <tbody>
-                    {[0, 5, 10, 15, 20].map((start) => (
-                      <tr key={start}>
-                        {cardPositions.slice(start, start + 5).map((position) => (
-                          <td key={position}>
-                            {position === freePosition ? <strong>Free</strong> : squares.get(position)}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <CardGrid label={title} renderSquare={(position) => squares.get(position)} />
+                <DeleteCardForm cardId={card.id} title={title} />
               </details>
             );
           })}

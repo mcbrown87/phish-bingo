@@ -8,7 +8,7 @@ export function CreateCardForm() {
 
   return (
     <form action={submit}>
-      <button type="submit" disabled={pending}>{pending ? 'Creating…' : 'Generate bingo card'}</button>
+      <button type="submit" disabled={pending}>{pending ? 'Creating…' : 'Create random card'}</button>
       {error && <p role="alert">{error}</p>}
     </form>
   );
