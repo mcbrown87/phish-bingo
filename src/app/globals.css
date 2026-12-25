@@ -221,19 +221,95 @@ button:disabled {
   cursor: default;
 }
 
-.show-picker {
-  display: grid;
-  gap: 0.75rem;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.show-picker select {
-  flex: 1 1 16rem;
+.show-picker {
+  display: grid;
+  gap: 0.55rem;
+}
+
+#bingo-show-label {
+  font-weight: 600;
+}
+
+.show-menu {
+  position: relative;
   min-width: 0;
-  max-width: 100%;
+}
+
+.show-menu summary,
+.show-menu-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0.65rem 0.8rem;
+  text-align: start;
+  color: var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.show-menu summary {
   border: 1px solid var(--control-border);
   border-radius: 0.4rem;
-  padding: 0.65rem 0.8rem;
-  font: inherit;
+  list-style: none;
+}
+
+.show-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.show-menu svg {
+  flex: none;
+}
+
+.show-menu[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.show-menu-options {
+  position: absolute;
+  z-index: 1;
+  inset: 100% 0 auto;
+  max-height: min(18rem, 40vh);
+  overflow-y: auto;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--control-border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-shadow: 0 0.5rem 1.25rem #090f2d30;
+}
+
+.show-menu-options button {
+  width: 100%;
+  border: 0;
+}
+
+.show-menu-options button.has-cards {
+  font-weight: 750;
+}
+
+.show-menu-options button:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--accent-strong);
+  background: var(--accent-tint);
+}
+
+.show-menu-options button:focus-visible {
+  outline-offset: -2px;
 }
 
 .bingo-card .matched-square {
@@ -300,12 +376,33 @@ button:disabled {
     margin-top: 1rem;
     padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
   }
+}
 
-  .show-picker .search-controls {
-    display: grid;
-  }
+.player-cards {
+  margin-top: 1.25rem;
+}
 
-  .show-picker select {
-    width: 100%;
-  }
+.player-cards h4 {
+  margin: 0 0 0.5rem;
+}
+
+.player-cards-group {
+  margin-top: 0.5rem;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--paper);
+}
+
+.player-cards-group > summary {
+  padding-block: 0.2rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.player-cards-group > summary span {
+  display: inline-block;
+  margin-inline-start: 0.65rem;
+  color: var(--muted);
+  font-size: 0.875rem;
 }

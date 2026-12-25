@@ -22,7 +22,11 @@ function loadCards(email: string) {
   });
 }
 
-function SavedCards({ cards, playedSongs }: { cards: Card[]; playedSongs?: ReadonlySet<string> }) {
+function SavedCards({ cards, playedSongs, editable = true }: {
+  cards: Card[];
+  playedSongs?: ReadonlySet<string>;
+  editable?: boolean;
+}) {
   return cards.map((card, index) => {
     const squares = new Map(card.squares.map((square) => [square.position, square.songTitle]));
     const matchedPositions = playedSongs && new Set(
@@ -42,10 +46,52 @@ function SavedCards({ cards, playedSongs }: { cards: Card[]; playedSongs?: Reado
           )}
         </summary>
         <CardGrid label={title} matchedPositions={matchedPositions} renderSquare={(position) => squares.get(position)} />
-        <DeleteCardForm cardId={card.id} title={title} />
+        {editable && <DeleteCardForm cardId={card.id} title={title} />}
       </details>
     );
   });
+}
+
+function loadShowCards(showId: string) {
+  return prisma.bingoCard.findMany({
+    where: { showId },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    include: { squares: true, user: { select: { id: true, name: true } } },
+  });
+}
+
+function PlayerCards({ cards, ownCards, playedSongs }: {
+  cards: Awaited<ReturnType<typeof loadShowCards>>;
+  ownCards: Card[];
+  playedSongs?: ReadonlySet<string>;
+}) {
+  const ownIds = new Set(ownCards.map((card) => card.id));
+  const players = new Map<string, { name: string; cards: Card[]; owned: boolean }>();
+  for (const card of cards) {
+    const player = players.get(card.user.id) ?? { name: card.user.name, cards: [], owned: false };
+    player.cards.push(card);
+    player.owned ||= ownIds.has(card.id);
+    players.set(card.user.id, player);
+  }
+  const groups = [...players].sort(([, a], [, b]) => Number(b.owned) - Number(a.owned)
+    || a.name.localeCompare(b.name));
+
+  if (!groups.length) return <p>No cards have been created for this show yet.</p>;
+
+  return (
+    <section className="player-cards" aria-labelledby="players-heading">
+      <h4 id="players-heading">Players</h4>
+      {groups.map(([userId, player]) => (
+        <details className="player-cards-group" key={userId}>
+          <summary>
+            <strong>{player.name}{player.owned && ' (you)'}</strong>
+            <span>{player.cards.length} {player.cards.length === 1 ? 'card' : 'cards'}</span>
+          </summary>
+          <SavedCards cards={player.cards} playedSongs={playedSongs} editable={player.owned} />
+        </details>
+      ))}
+    </section>
+  );
 }
 
 export default async function HomePage({
@@ -59,42 +105,57 @@ export default async function HomePage({
   const email = session?.user?.email;
   const today = showCalendarToday();
   const year = Number(today.slice(0, 4));
-  const [cards, schedules] = await Promise.all([
+  const [cards, schedules, showsWithCards] = await Promise.all([
     email ? loadCards(email) : [],
-    email && apiKey && view === 'create'
+    email && apiKey
       ? Promise.allSettled([listShows(year, apiKey), listShows(year + 1, apiKey)])
       : [],
+    email && view === 'results' ? prisma.bingoCard.findMany({
+      where: { showId: { not: null } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      distinct: ['showId'],
+      select: { showId: true, showDate: true, showVenue: true },
+    }) : [],
   ]);
   const upcomingCardIds = new Set(cards
     .filter((card) => card.showDate && card.showDate.toISOString().slice(0, 10) >= today)
     .map((card) => card.showId));
   const upcoming = schedules.flatMap((result) => result.status === 'fulfilled' ? result.value : [])
-    .filter((show) => isUpcomingShow(show.showdate, today)
-      || (show.showdate === today && upcomingCardIds.has(String(show.showid))))
+    .filter((show) => isUpcomingShow(show.showdate, today) || show.showdate === today)
     .map((show) => ({ id: String(show.showid), date: show.showdate, venue: show.venue }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const completed = new Map<string, { id: string; date: string; venue: string | null }>();
-  for (const card of cards) {
+  for (const card of showsWithCards) {
     if (!card.showId || !card.showDate) continue;
     const date = card.showDate.toISOString().slice(0, 10);
     if (date < today) completed.set(card.showId, { id: card.showId, date, venue: card.showVenue });
   }
-  const pastShows = [...completed.values()].sort((a, b) => b.date.localeCompare(a.date));
+  const pastShows = [...completed.values()]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((show) => ({ ...show, hasCards: true }));
+  const upcomingOptions = upcoming.map((show) => ({ ...show, hasCards: upcomingCardIds.has(show.id) }));
+  const createOptions = upcomingOptions.filter((show) => show.date > today || show.hasCards);
   const requestedCreateShow = view === 'create' ? params.show : params.createShow;
-  const selectedUpcoming = upcoming.find((show) => show.id === requestedCreateShow)
-    ?? upcoming.find((show) => upcomingCardIds.has(show.id));
-  // Results does not load the upcoming schedule. Create validates the ID when reopened.
-  const createShow = view === 'create' ? selectedUpcoming?.id
-    : typeof requestedCreateShow === 'string' && /^[1-9]\d*$/.test(requestedCreateShow) ? requestedCreateShow : undefined;
-  const options = view === 'create' ? upcoming : pastShows;
+  const selectedUpcoming = createOptions.find((show) => show.id === requestedCreateShow)
+    ?? createOptions.find((show) => show.hasCards);
+  const createShow = selectedUpcoming?.id;
+  const sharedShowIds = new Set(showsWithCards.map((show) => show.showId));
+  const options = view === 'create' ? createOptions : [
+    ...upcoming.map((show) => ({ ...show, hasCards: sharedShowIds.has(show.id) })),
+    ...pastShows,
+  ];
   const selected = view === 'create' ? selectedUpcoming
-    : pastShows.find((show) => show.id === params.show) ?? pastShows[0];
+    : options.find((show) => show.id === params.show) ?? options[0];
+  const showHasPassed = Boolean(selected && selected.date < today);
   const selectedCards = selected ? cards.filter((card) => card.showId === selected.id) : [];
   const legacyCards = view === 'results' ? cards.filter((card) => !card.showId) : [];
-  const playedSongs = view === 'results' && selected && apiKey
-    ? await getSetlistSongIds(selected.id, apiKey).catch(() => null)
-    : null;
+  const [showCards, playedSongs] = await Promise.all([
+    email && view === 'results' && selected ? loadShowCards(selected.id) : [],
+    view === 'results' && selected && showHasPassed && apiKey
+      ? getSetlistSongIds(selected.id, apiKey).catch(() => null)
+      : null,
+  ]);
 
   return (
     <main className="app-shell">
@@ -108,7 +169,7 @@ export default async function HomePage({
               <>
                 {!apiKey && <p>Connect Phish.net to find upcoming shows.</p>}
                 {schedules.some((result) => result.status === 'rejected') && <p>Some upcoming shows couldn’t be loaded. Try again shortly.</p>}
-                {schedules.length > 0 && schedules.every((result) => result.status === 'fulfilled') && !upcoming.length && (
+                {schedules.length > 0 && schedules.every((result) => result.status === 'fulfilled') && !createOptions.length && (
                   <p>No upcoming Phish shows are listed.</p>
                 )}
                 {options.length > 0 && !selected && <p>Choose a show to start a card. Card creation closes on the show date.</p>}
@@ -131,18 +192,28 @@ export default async function HomePage({
               </>
             ) : (
               <>
-                {!selected && <p>Your results will appear here after the show and once the setlist is published.</p>}
-                {upcomingCardIds.size > 0 && (
-                  <p><Link href={{ pathname: '/', query: { show: createShow } }}>View cards for upcoming shows</Link></p>
-                )}
+                {schedules.some((result) => result.status === 'rejected') && <p>Some upcoming shows couldn’t be loaded.</p>}
+                {!selected && <p>Upcoming shows and past shows with saved cards will appear here.</p>}
                 {selected && (
                   <div className="show-content" key={selected.id}>
                     <h3>{selected.venue ?? formatShowDate(selected.date)}</h3>
                     {selected.venue && <p className="show-date">{formatShowDate(selected.date)}</p>}
-                    {!apiKey && <p>Connect Phish.net to score these cards.</p>}
-                    {apiKey && playedSongs === null && <p>The setlist couldn’t be loaded. Try again shortly.</p>}
-                    {playedSongs?.size === 0 && <p>The setlist hasn’t been published yet.</p>}
-                    <SavedCards cards={selectedCards} playedSongs={playedSongs?.size ? playedSongs : undefined} />
+                    {showHasPassed ? (
+                      <>
+                        {!apiKey && <p>Connect Phish.net to score these cards.</p>}
+                        {apiKey && playedSongs === null && <p>The setlist couldn’t be loaded. Try again shortly.</p>}
+                        {playedSongs?.size === 0 && <p>The setlist hasn’t been published yet.</p>}
+                      </>
+                    ) : (
+                      <>
+                        <p>Results will be available after the show once the setlist is published.</p>
+                        {!selectedCards.length && selected.date > today && (
+                          <p><Link href={{ pathname: '/', query: { show: selected.id } }}>Create a card for this show</Link></p>
+                        )}
+                      </>
+                    )}
+                    <PlayerCards cards={showCards} ownCards={selectedCards}
+                      playedSongs={playedSongs?.size ? playedSongs : undefined} />
                   </div>
                 )}
                 {legacyCards.length > 0 && (

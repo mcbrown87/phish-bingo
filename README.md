@@ -26,7 +26,7 @@ Open <http://localhost:3000>. PostgreSQL runs in Docker on `127.0.0.1:5433` and 
 
 ## Creating and scoring cards
 
-Request a [Phish.net API key](https://phish.net/api/keys/) and set `PHISH_NET_API_KEY` in `.env.local`. Restart Next.js after adding the key. In **Create Cards**, select an upcoming Phish show and generate a card or build one using song search. Card creation closes at the start of the show date in Eastern time. In **Results**, select a past show to score its cards once Phish.net publishes the setlist. Cards created before show selection was added are available under **Cards without a show**.
+Request a [Phish.net API key](https://phish.net/api/keys/) and set `PHISH_NET_API_KEY` in `.env.local`. Restart Next.js after adding the key. In **Create Cards**, select an upcoming Phish show and generate a card or build one using song search. Card creation closes at the start of the show date in Eastern time. In **Results**, the next scheduled show opens by default. Expand a player to see their cards for the selected show. Signed-in players can see each other’s display names and show cards. Select a past show with saved cards to score them once Phish.net publishes the setlist. Cards created before show selection was added are available under **Cards without a show**.
 
 ## Accounts
 
@@ -39,5 +39,7 @@ Visit `/login` to create an account or sign in with email and password. PostgreS
 After `npm ci`, run `npm run bootstrap:session` to start PostgreSQL, apply migrations, create or reuse the development account, and start Next.js. The script creates a local NextAuth secret when needed. Open <http://localhost:3000/login> and sign in as `dev+bootstrap@example.com` with `phish-bingo-dev-123`. These credentials are for the local development database.
 
 Use `npm run bootstrap:session -- --seed-only` if Next.js is already running. Set `BOOTSTRAP_USER_EMAIL` and `BOOTSTRAP_USER_PASSWORD` to use different local credentials. The script preserves existing accounts and their passwords.
+
+Run `npm run bootstrap:session -- --seed-only --demo` to add local demo cards using the configured Phish.net API key. The seed gives the bootstrap account, Riley, and Jules two cards each for Nov. 21–22, 1997 and up to two upcoming shows. The bootstrap account has a winning card for each past show. Sign in as `dev+demo-riley@example.com` or `dev+demo-jules@example.com` with `phish-bingo-demo-123` to see another player’s view. Rerunning the seed preserves existing accounts and cards.
 
 The project skill is available as `$phish-bingo-bootstrap` in Codex and `/phish-bingo-bootstrap` in Claude Code.
