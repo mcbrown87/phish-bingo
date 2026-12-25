@@ -2,19 +2,21 @@ import Link from 'next/link';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../server/auth';
 import { SignOutButton } from './sign-out-button';
-import { searchSongs } from './phishnet';
+import { getSetlistSongIds, listShows, searchSongs } from './phishnet';
 import { prisma } from '../server/prisma';
 import { CardGrid } from './card-grid';
 import { CustomCardBuilder } from './custom-card-builder';
 import { DeleteCardForm } from './delete-card-form';
 import { CreateCardForm } from './create-card-form';
+import { countBingoLines } from './card-positions';
+import { ShowPicker } from './show-picker';
 
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; year?: string | string[]; show?: string | string[] }>;
 }) {
-  const [{ q }, session] = await Promise.all([searchParams, getServerSession(authOptions)]);
+  const [{ q, year: yearParam, show }, session] = await Promise.all([searchParams, getServerSession(authOptions)]);
   const query = typeof q === 'string' ? q.trim().slice(0, 100) : '';
   const apiKey = process.env.PHISH_NET_API_KEY?.trim();
   const email = session?.user?.email;
@@ -26,6 +28,15 @@ export default async function HomePage({
       include: { squares: true },
     }) : [],
   ]);
+
+  const currentYear = new Date().getFullYear();
+  const requestedYear = typeof yearParam === 'string' && /^\d{4}$/.test(yearParam) ? Number(yearParam) : currentYear;
+  const year = requestedYear >= 1983 && requestedYear <= currentYear ? requestedYear : currentYear;
+  const shows = apiKey && cards.length > 0 ? await listShows(year, apiKey).catch(() => null) : null;
+  const selectedShow = typeof show === 'string' ? shows?.find((entry) => String(entry.showid) === show) : undefined;
+  const playedSongs = selectedShow && apiKey
+    ? await getSetlistSongIds(String(selectedShow.showid), apiKey).catch(() => null)
+    : null;
 
   return (
     <main>
@@ -39,6 +50,8 @@ export default async function HomePage({
         ) : <Link href="/login">Sign in</Link>}
       </header>
       <form action="/" method="get">
+        {cards.length > 0 && <input type="hidden" name="year" value={year} />}
+        {selectedShow && <input type="hidden" name="show" value={String(selectedShow.showid)} />}
         <label htmlFor="song-search">Search songs</label>
         <div className="search-controls">
           <input id="song-search" name="q" type="search" defaultValue={query} maxLength={100} required />
@@ -67,13 +80,28 @@ export default async function HomePage({
           <CreateCardForm />
           <CustomCardBuilder key={email} />
           {cards.length === 0 && <p>You haven’t created any cards yet.</p>}
+          {apiKey && cards.length > 0 && (
+            <ShowPicker query={query} year={year} currentYear={currentYear} shows={shows}
+              showId={selectedShow ? String(selectedShow.showid) : ''} />
+          )}
+          {selectedShow && playedSongs === null && <p>Couldn’t load the setlist. Try checking the cards again.</p>}
+          {playedSongs?.size === 0 && <p>No setlist songs are available for this show yet.</p>}
           {cards.map((card, index) => {
             const squares = new Map(card.squares.map((square) => [square.position, square.songTitle]));
+            const matchedPositions = playedSongs?.size
+              ? new Set(card.squares.filter((square) => playedSongs.has(square.songId)).map((square) => square.position))
+              : undefined;
+            const bingoLines = matchedPositions ? countBingoLines(matchedPositions) : 0;
             const title = `Card ${cards.length - index}`;
             return (
               <details className="bingo-card" key={card.id} open={index === 0}>
-                <summary>{title}</summary>
-                <CardGrid label={title} renderSquare={(position) => squares.get(position)} />
+                <summary>
+                  {title}
+                  {matchedPositions && (
+                    <> · {matchedPositions.size}/{card.squares.length} songs played · {bingoLines > 0 ? `Bingo! (${bingoLines})` : 'No bingo'}</>
+                  )}
+                </summary>
+                <CardGrid label={title} matchedPositions={matchedPositions} renderSquare={(position) => squares.get(position)} />
                 <DeleteCardForm cardId={card.id} title={title} />
               </details>
             );

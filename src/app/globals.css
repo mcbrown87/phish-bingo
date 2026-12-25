@@ -178,3 +178,22 @@ button:disabled {
   opacity: 0.6;
   cursor: default;
 }
+
+.show-picker {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.show-picker select {
+  max-width: 100%;
+  border: 1px solid #78867e;
+  border-radius: 0.4rem;
+  padding: 0.65rem 0.8rem;
+  font: inherit;
+}
+
+.bingo-card .matched-square {
+  background: #dcece3;
+  font-weight: 600;
+}

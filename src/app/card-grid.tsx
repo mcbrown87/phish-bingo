@@ -4,8 +4,10 @@ import { cardPositions, freePosition } from './card-positions';
 export function CardGrid({
   label,
   renderSquare,
+  matchedPositions,
 }: {
   label: string;
+  matchedPositions?: ReadonlySet<number>;
   renderSquare: (position: number) => ReactNode;
 }) {
   return (
@@ -17,7 +19,8 @@ export function CardGrid({
         {[0, 5, 10, 15, 20].map((start) => (
           <tr key={start}>
             {cardPositions.slice(start, start + 5).map((position) => (
-              <td key={position}>
+              <td key={position} className={matchedPositions?.has(position) ? 'matched-square' : undefined}>
+                {matchedPositions?.has(position) && <span role="img" aria-label="Played">✓ </span>}
                 {position === freePosition ? <strong>Free</strong> : renderSquare(position)}
               </td>
             ))}
