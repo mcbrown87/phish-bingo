@@ -4,6 +4,7 @@ const { appendFileSync } = require('node:fs');
 const { loadEnvConfig } = require('@next/env');
 const { compare, hash } = require('bcryptjs');
 const { z } = require('zod');
+const { seedDemoCards } = require('./seed-demo-cards.cjs');
 
 const localDatabase = 'postgresql://postgres:postgres@127.0.0.1:5433/phish_bingo?schema=public';
 
@@ -15,8 +16,8 @@ function runNpm(...args) {
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length > 1 || (args.length === 1 && args[0] !== '--seed-only')) {
-    throw new Error('Usage: npm run bootstrap:session [-- --seed-only]');
+  if (args.some(arg => !['--seed-only', '--demo'].includes(arg)) || new Set(args).size !== args.length) {
+    throw new Error('Usage: npm run bootstrap:session [-- --seed-only --demo]');
   }
 
   loadEnvConfig(process.cwd(), true);
@@ -65,6 +66,7 @@ async function main() {
         throw new Error('That bootstrap email already exists with a different password. Use its password or choose another BOOTSTRAP_USER_EMAIL.');
       }
     }
+    if (args.includes('--demo')) await seedDemoCards(prisma, email);
   } finally {
     await prisma.$disconnect();
   }
