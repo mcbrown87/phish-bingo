@@ -1,7 +1,37 @@
 :root {
-  color: #202725;
-  background: #f6f8f5;
+  --navy: #101e43;
+  --stage-blue: #20366f;
+  --ink: #18254a;
+  --muted: #4d5673;
+  --paper: #fff4ed;
+  --surface: #fffdf8;
+  --line: #dbc5ce;
+  --control-border: #8c7186;
+  --accent: #a82546;
+  --accent-strong: #891a37;
+  --accent-tint: #fce1e5;
+  --coral: #ff697d;
+  --glaze: #ffd4cb;
+  --focus: #315bc6;
+  --donut-pattern: radial-gradient(circle at 50% 50%, transparent 0 8px, var(--ring-color) 9px 13px, transparent 14px);
+  --ring-color: #dc496b45;
+  color: var(--ink);
+  background-color: var(--navy);
+  background-image: var(--donut-pattern), var(--donut-pattern), linear-gradient(155deg, var(--stage-blue), var(--navy) 65%);
+  background-size: 76px 76px, 76px 76px, 100% 100%;
+  background-position: 0 0, 38px 38px, 0 0;
+  min-height: 100%;
   font-family: system-ui, sans-serif;
+}
+
+a {
+  color: var(--accent-strong);
+  text-underline-offset: 0.18em;
+}
+
+:where(a, button, input, select, summary):focus-visible {
+  outline: 2px solid var(--focus-ring, var(--focus));
+  outline-offset: 3px;
 }
 
 main {
@@ -24,7 +54,7 @@ label {
 
 input[type='search'],
 button {
-  border: 1px solid #78867e;
+  border: 1px solid var(--control-border);
   border-radius: 0.4rem;
   padding: 0.65rem 0.8rem;
   font: inherit;
@@ -36,10 +66,19 @@ input[type='search'] {
 }
 
 button {
-  background: #265745;
-  border-color: #265745;
-  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
   cursor: pointer;
+}
+
+button:not(:disabled):hover {
+  border-color: var(--accent-strong);
+}
+
+input, select {
+  color: var(--ink);
+  background-color: var(--surface);
 }
 
 .song-results {
@@ -51,11 +90,20 @@ button {
   display: grid;
   gap: 0.2rem;
   padding: 0.75rem 0;
-  border-bottom: 1px solid #d4dad5;
+  border-bottom: 1px solid var(--line);
 }
 
 .attribution {
+  display: table;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.35rem;
+  background: var(--navy);
+  color: var(--paper);
   font-size: 0.875rem;
+}
+
+.attribution a {
+  color: var(--glaze);
 }
 
 .account-controls {
@@ -63,6 +111,14 @@ button {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.login-panel {
+  padding: clamp(1rem, 5vw, 2rem);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--coral);
+  border-radius: 0.9rem;
+  background: var(--surface);
 }
 
 .login-form {
@@ -76,7 +132,7 @@ button {
   box-sizing: border-box;
   width: 100%;
   margin-top: 0.35rem;
-  border: 1px solid #78867e;
+  border: 1px solid var(--control-border);
   border-radius: 0.4rem;
   padding: 0.65rem 0.8rem;
   font: inherit;
@@ -91,7 +147,7 @@ button {
   padding: 0.25rem 0;
   background: transparent;
   border-color: transparent;
-  color: #265745;
+  color: var(--accent);
   text-decoration: underline;
 }
 
@@ -115,13 +171,13 @@ button {
 .bingo-card th,
 .bingo-card td {
   padding: 0.5rem 0.2rem;
-  border: 1px solid #d4dad5;
+  border: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 
 .bingo-card th {
-  color: white;
-  background: #265745;
+  color: var(--surface);
+  background: var(--stage-blue);
 }
 
 .bingo-card td {
@@ -145,8 +201,8 @@ button {
 }
 
 .draft-square[aria-pressed='true'] {
-  background: #dcece3;
-  box-shadow: inset 0 0 0 2px #265745;
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .card-builder .song-results li {
@@ -174,15 +230,16 @@ button:disabled {
   flex: 1 1 16rem;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid #78867e;
+  border: 1px solid var(--control-border);
   border-radius: 0.4rem;
   padding: 0.65rem 0.8rem;
   font: inherit;
 }
 
 .bingo-card .matched-square {
-  background: #dcece3;
-  font-weight: 600;
+  background: var(--accent-tint);
+  color: var(--accent-strong);
+  font-weight: 700;
 }
 
 .app-shell {
@@ -193,9 +250,11 @@ button:disabled {
 .view-panel {
   margin-top: 1rem;
   padding: clamp(0.75rem, 4vw, 1.5rem);
-  background: white;
-  border: 1px solid #d4dad5;
-  border-radius: 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--coral);
+  border-radius: 0.9rem;
+  box-shadow: 0 0.75rem 2rem #090f2d40;
 }
 
 .view-panel h2,
@@ -211,24 +270,29 @@ button:disabled {
 
 .show-date {
   margin-top: -0.65rem;
-  color: #485a50;
+  color: var(--muted);
 }
 
 .saved-card {
   padding: 0.45rem 0.65rem;
-  border: 1px solid #d4dad5;
+  border: 1px solid var(--line);
   border-radius: 0.55rem;
+  background: var(--paper);
+}
+
+.bingo-card td {
+  background-color: var(--surface);
 }
 
 .card-result {
   display: inline-block;
   margin-inline-start: 0.75rem;
-  color: #265745;
+  color: var(--accent);
 }
 
 .secondary-button {
-  background: white;
-  color: #265745;
+  background: var(--surface);
+  color: var(--accent);
 }
 
 @media (max-width: 40rem) {

@@ -1,6 +1,12 @@
 .header {
   display: grid;
-  gap: 0.6rem;
+  --focus-ring: var(--glaze);
+  gap: 0.8rem;
+  padding: clamp(0.8rem, 4vw, 1.2rem);
+  border: 1px solid #d684a363;
+  border-radius: 0.9rem;
+  background: linear-gradient(110deg, var(--navy), var(--stage-blue));
+  color: var(--surface);
 }
 
 .topRow,
@@ -17,6 +23,24 @@
 
 .topRow h1 {
   margin: 0;
+  font-size: clamp(1.45rem, 5vw, 2.25rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+.topRow h1::after {
+  display: inline-block;
+  width: 0.37em;
+  height: 0.37em;
+  margin-inline-start: 0.24em;
+  border: 0.12em solid var(--coral);
+  border-radius: 50%;
+  vertical-align: 0.03em;
+  content: '';
+}
+
+.topRow a {
+  color: var(--glaze);
 }
 
 .desktopAccount {
@@ -38,7 +62,7 @@
   padding: 0.4rem 0.8rem;
   border: 1px solid transparent;
   border-radius: 0.65rem;
-  color: #265745;
+  color: var(--paper);
   font: inherit;
   font-weight: 650;
   text-decoration: none;
@@ -46,9 +70,9 @@
 
 .navItem[aria-current='page'],
 .navItem[aria-expanded='true'] {
-  border-color: #87aa96;
-  background: #dcece3;
-  color: #173e2e;
+  border-color: var(--coral);
+  background: var(--accent);
+  color: var(--surface);
 }
 
 .mobileAccount {
@@ -56,6 +80,7 @@
 }
 
 .drawer {
+  --focus-ring: var(--focus);
   inset: auto 0 0;
   width: 100%;
   max-width: 100%;
@@ -63,12 +88,12 @@
   padding: 0;
   border: 0;
   border-radius: 1.25rem 1.25rem 0 0;
-  background: #f6f8f5;
-  color: #202725;
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .drawer::backdrop {
-  background: rgba(20, 39, 32, 0.55);
+  background: #090f2da8;
 }
 
 .drawerPanel {
@@ -86,7 +111,7 @@
   height: 0.25rem;
   margin: 0 auto 0.75rem;
   border-radius: 1rem;
-  background: #78867e;
+  background: var(--control-border);
 }
 
 .closeButton {
@@ -96,8 +121,8 @@
   place-items: center;
   padding: 0;
   border-radius: 50%;
-  background: #e6ede7;
-  color: #265745;
+  background: var(--accent-tint);
+  color: var(--accent);
 }
 
 .drawerActions {
@@ -105,7 +130,7 @@
   justify-content: center;
   margin-top: 1rem;
   padding-top: 0.75rem;
-  border-top: 1px solid #d4dad5;
+  border-top: 1px solid var(--line);
 }
 
 :global(body):has(.drawer[open]) {
@@ -122,9 +147,9 @@
     z-index: 2;
     inset: auto 0 0;
     padding: 0.4rem 0.75rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid #d4dad5;
-    background: rgb(246 248 245 / 96%);
-    box-shadow: 0 -0.3rem 1.25rem rgb(22 51 39 / 10%);
+    border-top: 1px solid #d684a363;
+    background: #101e43f5;
+    box-shadow: 0 -0.3rem 1.25rem #090f2d66;
     backdrop-filter: blur(12px);
   }
 

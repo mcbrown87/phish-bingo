@@ -8,7 +8,7 @@ export default async function LoginPage() {
   if (await getServerSession(authOptions)) redirect('/');
 
   return (
-    <main>
+    <main className="login-panel">
       <Link href="/">Phish Bingo</Link>
       <LoginForm />
     </main>
