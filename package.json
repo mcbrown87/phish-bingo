@@ -7,8 +7,8 @@
   },
   "scripts": {
     "dev": "next dev",
-    "deps:up": "docker compose up -d --wait db",
-    "deps:down": "docker compose stop db",
+    "deps:up": "docker compose up -d --wait db redis",
+    "deps:down": "docker compose stop db redis",
     "dev:prepare": "npm run prisma:deploy && npm run prisma:generate",
     "dev:full": "npm run deps:up && npm run dev:prepare && npm run dev",
     "build": "prisma generate && next build",
@@ -27,6 +27,7 @@
     "next-auth": "^4.24.15",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "redis": "^6.4.0",
     "server-only": "^0.0.1",
     "zod": "^3.25.76"
   },

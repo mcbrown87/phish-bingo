@@ -1,10 +1,13 @@
+import 'server-only';
+import { getRedis } from '../server/redis';
+
 type Song = {
   songid: string | number;
   song: string;
   artist: string | null;
 };
 
-async function fetchPhishNet<Row>(path: string, apiKey: string, revalidate: number | false = 3600) {
+async function requestPhishNet<Row>(path: string, apiKey: string) {
   const response = await fetch(`https://api.phish.net/v5/${path}`, {
     headers: {
       'X-API-KEY': apiKey,
@@ -12,7 +15,7 @@ async function fetchPhishNet<Row>(path: string, apiKey: string, revalidate: numb
     },
     redirect: 'error',
     signal: AbortSignal.timeout(8000),
-    next: { revalidate },
+    cache: 'no-store',
   });
 
   if (!response.ok) {
@@ -28,6 +31,40 @@ async function fetchPhishNet<Row>(path: string, apiKey: string, revalidate: numb
   }
 
   return result.data;
+}
+
+const cacheSeconds = 3600;
+const pending = new Map<string, Promise<unknown[]>>();
+
+async function fetchPhishNet<Row>(path: string, apiKey: string): Promise<Row[]> {
+  const key = `phish-bingo:v5:${path}`;
+  try {
+    const cached = await (await getRedis())?.get(key);
+    if (cached) {
+      const rows: unknown = JSON.parse(cached);
+      if (Array.isArray(rows)) return rows as Row[];
+    }
+  } catch {
+    // Continue with a fresh request when Redis is unavailable.
+  }
+
+  const existing = pending.get(path);
+  if (existing) return await existing as Row[];
+
+  const request = requestPhishNet<Row>(path, apiKey).then(async (rows) => {
+    try {
+      await (await getRedis())?.set(key, JSON.stringify(rows), { expiration: { type: 'EX', value: cacheSeconds } });
+    } catch {
+      // The fresh response is still usable.
+    }
+    return rows;
+  });
+  pending.set(path, request);
+  try {
+    return await request;
+  } finally {
+    pending.delete(path);
+  }
 }
 
 export function listSongs(apiKey: string) {
@@ -51,7 +88,7 @@ export async function listShows(year: number, apiKey: string) {
 }
 
 export async function getPhishShow(showId: string, apiKey: string) {
-  const shows = await fetchPhishNet<Show>(`shows/showid/${encodeURIComponent(showId)}.json`, apiKey, 0);
+  const shows = await fetchPhishNet<Show>(`shows/showid/${encodeURIComponent(showId)}.json`, apiKey);
   return shows.find((show) => show.artist_name === 'Phish' && String(show.showid) === showId);
 }
 

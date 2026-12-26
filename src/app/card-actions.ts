@@ -11,7 +11,7 @@ import { isUpcomingShow, showCalendarToday } from './show-dates';
 import { drawCardSongs, drawShowCardSongs, recentShowCount, recentSongWeights } from './card-song-selection';
 
 type CardSong = { songId: string; songTitle: string };
-type Square = CardSong & { position: number };
+type Square = { position: number; songId: string };
 type SearchState = { songs: CardSong[]; message: string | null };
 
 const songIdSchema = z.string().regex(/^[1-9]\d*$/).max(32);
@@ -60,9 +60,7 @@ async function saveCard(email: string, show: Show, squares: Square[]) {
       data: {
         user: { connect: { email } },
         showId: String(show.showid),
-        showDate: new Date(show.showdate),
-        showVenue: show.venue || null,
-        squares: { create: squares },
+        squares: { create: squares.map(({ position, songId }) => ({ position, songId })) },
       },
     });
   } catch (error) {
@@ -149,9 +147,8 @@ export async function createCustomCard(showId: string, draft: unknown): Promise<
 
   const squares: Square[] = [];
   for (const { position, songId } of parsed.data) {
-    const songTitle = catalog.get(songId);
-    if (!songTitle) return 'A selected song is no longer in the catalog. Replace it and try again.';
-    squares.push({ position, songId, songTitle });
+    if (!catalog.has(songId)) return 'A selected song is no longer in the catalog. Replace it and try again.';
+    squares.push({ position, songId });
   }
 
   return saveCard(email, target.show, squares);

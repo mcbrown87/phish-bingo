@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useTransition } from 'react';
 import { formatShowDate } from './show-dates';
 
-type ShowOption = { id: string; date: string; venue: string | null; hasCards: boolean };
+type ShowOption = { id: string; date: string | null; venue: string | null; hasCards: boolean };
 
 function showLabel(show: ShowOption) {
+  if (!show.date) return `Show #${show.id}`;
   return [formatShowDate(show.date), show.venue].filter(Boolean).join(' · ');
 }
 

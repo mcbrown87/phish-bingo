@@ -46,7 +46,6 @@ async function seedDemoCards(prisma, bootstrapEmail) {
     return {
       id: String(first.showid),
       date: first.showdate,
-      venue: first.venue,
       played: new Map(performances.map(row => [String(row.songid), row.song])),
     };
   });
@@ -54,7 +53,7 @@ async function seedDemoCards(prisma, bootstrapEmail) {
     .filter(show => show.artist_name === 'Phish' && show.showdate > today)
     .sort((a, b) => a.showdate.localeCompare(b.showdate))
     .slice(0, 2)
-    .map(show => ({ id: String(show.showid), date: show.showdate, venue: show.venue }));
+    .map(show => ({ id: String(show.showid), date: show.showdate }));
   const catalog = new Map(catalogRows
     .filter(row => Number(row.songid) > 0 && typeof row.song === 'string' && row.song.trim())
     .map(row => [String(row.songid), row.song.trim()]));
@@ -93,9 +92,9 @@ async function seedDemoCards(prisma, bootstrapEmail) {
           } else {
             songs = drawSongs(rotation, 24);
           }
-          const squares = songs.map(([songId, songTitle], index) => ({ position: positions[index], songId, songTitle }));
+          const squares = songs.map(([songId], index) => ({ position: positions[index], songId }));
           const { count: inserted } = await transaction.bingoCard.createMany({
-            data: [{ id: cardId, userId: user.id, showId: show.id, showDate: new Date(show.date), showVenue: show.venue }],
+            data: [{ id: cardId, userId: user.id, showId: show.id }],
             skipDuplicates: true,
           });
           if (!inserted) continue;
